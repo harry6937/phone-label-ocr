@@ -1,0 +1,10 @@
+HEIC/HEIF decoder: unmodified CSP build from heic-to 1.6.7.
+Package: https://registry.npmjs.org/heic-to/-/heic-to-1.6.7.tgz
+Source file: package/src/lib/libheif-without-unsafe-eval.js
+Package SHA-512: GCPYNl86u6eZ7mr2aa+uQB+PrQOVKSBYfH8esovr8kh2c6EYQSDYIJ6uhXSmM2hPC8PdBVJ/Trn0jnfM9H9gvg==
+Upstream source and build instructions: https://github.com/hoppergee/heic-to
+libheif 1.23.7: https://github.com/strukturag/libheif/tree/v1.23.7
+libde265 1.0.16: https://github.com/strukturag/libde265/tree/v1.0.16
+heic-to: LGPL-3.0-or-later, see HEIC-LICENSE.txt and HEIC-GPL-3.0.txt.
+libheif and libde265: LGPL; see upstream source and LIBDE265-COPYING.txt.
+The decoder is a separate ES module, loaded dynamically in a Worker. It may be replaced with an interface-compatible build. Application code is distributed as editable JavaScript. The existing CSP is retained (no unsafe-eval).

@@ -58,6 +58,10 @@ function renderStats() {
   $('count-success').textContent = count('success') + count('verified');
   $('count-review').textContent = count('review');
   $('count-error').textContent = count('error');
+  const heicErrors=records.filter(r=>r.status==='error'&&!r.reviewed&&r.engine_error&&/\.hei[cf]$/i.test(r.filename)).length;
+  $('retry-heic').hidden=!heicErrors;
+  $('retry-heic').disabled=uploading||saving;
+  $('retry-heic').textContent=`重试 HEIC 失败项（${heicErrors}）`;
   const pending = records.filter(working).length, done = records.length - pending;
   $('progress-title').textContent = uploading ? '正在导入图片…' : pending ? '正在浏览器识别…' : records.length ? '本批次识别完成' : '等待导入图片';
   $('progress-count').textContent = `${done} / ${records.length}`;
@@ -142,7 +146,7 @@ function renderEditor(force = false) {
   }
   $('preview').hidden = !src;
   $('image-placeholder').hidden = !!src;
-  $('image-placeholder').textContent = working(r) ? '正在生成图片预览…' : '图片无法预览，可移除后重新导入';
+  $('image-placeholder').textContent = working(r) ? '正在生成图片预览…' : '图片无法预览，请点击重新识别重试';
   for (const id of ['zoom-in','zoom-out','zoom-label','zoom-fit','rotate','original']) $(id).disabled = !src;
   const issues = [...Object.values(r.errors),...r.warnings];
   if (r.engine_error) issues.unshift(r.engine_error);
@@ -272,6 +276,11 @@ $('image-stage').addEventListener('pointercancel',()=>pan=null);
 $('image-stage').addEventListener('wheel',event=>{if(!event.ctrlKey)return;event.preventDefault();const rect=event.currentTarget.getBoundingClientRect();setZoom(Math.max(.25,zoom*(event.deltaY<0?1.1:1/1.1)),{x:event.clientX-rect.left,y:event.clientY-rect.top});},{passive:false});
 $('original').addEventListener('click',openReview);
 $('close-lightbox').addEventListener('click',()=>$('lightbox').close());
+$('retry-heic').addEventListener('click',async()=>{
+  if(!await canLeave())return;
+  if(!await ask('将重新转换并识别未核对的 HEIC / HEIF 读取失败记录。当前结果保留在修改历史中，原图保留。继续？'))return;
+  try{const result=await BrowserBackend.retryHeicErrors();dirty=false;editRevision=null;await refresh();toast(`已加入 ${result.count} 张 HEIC 图片${result.paused?'，请点击继续识别':'到识别队列'}`);}catch(e){toast(e.message);}
+});
 $('retry').addEventListener('click',async()=>{
   const r=current();if(!r||!await ask('重新识别会替换此条当前结果。原结果会保留在浏览器修改历史中。继续？'))return;
   try{await post('/api/retry',{id:r.id,revision:r.revision});dirty=false;editRevision=null;await refresh();toast('已加入识别队列');}catch(e){toast(e.message);}

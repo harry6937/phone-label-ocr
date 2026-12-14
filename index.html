@@ -4,13 +4,14 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>手机信息识别工作台 · 浏览器 OCR 测试版</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob:; img-src 'self' blob: data:; style-src 'self'; object-src 'none'; base-uri 'self'">
-  <link rel="stylesheet" href="./style.css">
-  <script src="./tesseract.min.js" defer></script>
-<script src="./fields.js" defer></script>
-<script src="./engine.js" defer></script>
-<script src="./storage.js" defer></script>
-<script src="./export.js" defer></script>
-<script src="./app.js" defer></script>
+  <link rel="stylesheet" href="./style.css?v=a691d264cd13">
+  <script src="./tesseract.min.js?v=10fff7848406" defer></script>
+<script src="./fields.js?v=a9040ff5556b" defer></script>
+<script src="./heic.js?v=b9242796a818" defer></script>
+<script src="./engine.js?v=13ccfdfe5306" defer></script>
+<script src="./storage.js?v=e26ce65c9af9" defer></script>
+<script src="./export.js?v=c98641797284" defer></script>
+<script src="./app.js?v=2d8ff14c2552" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -20,8 +21,8 @@
   <main>
     <section class="intro"><div><h2>批量识别与核对</h2><p>提取型号、内存与两组 IMEI，保留原图供人工对照。</p></div><span class="engine"><span data-icon="cpu"></span> Tesseract.js · 使用本设备 CPU / 内存</span></section>
     <input id="file-input" type="file" multiple accept=".jpg,.jpeg,.png,.heic,.heif,.webp,.tif,.tiff" hidden>
-    <button id="dropzone" class="dropzone"><span class="upload-symbol" data-icon="upload"></span><span class="drop-copy"><strong>拖拽多张图片到这里，或<span class="blue">点击批量导入</span></strong><small>JPG、PNG、WebP（其他格式依浏览器支持） · 每张最大 30 MB · 自动跳过相同图片</small></span><span class="drop-tail">选择图片 <span data-icon="arrow"></span></span></button>
-    <div class="browser-status"><span id="engine-status">浏览器 OCR 测试版 · 首次识别需加载模型</span><button id="pause-queue" class="button">暂停队列</button></div>
+    <button id="dropzone" class="dropzone"><span class="upload-symbol" data-icon="upload"></span><span class="drop-copy"><strong>拖拽多张图片到这里，或<span class="blue">点击批量导入</span></strong><small>JPG、PNG、WebP、HEIC / HEIF（自动转换） · 每张最大 30 MB · 自动跳过相同图片</small></span><span class="drop-tail">选择图片 <span data-icon="arrow"></span></span></button>
+    <div class="browser-status"><span id="engine-status">浏览器 OCR 测试版 · 首次识别需加载模型</span><div class="queue-actions"><button id="retry-heic" class="button" hidden>重试 HEIC 失败项</button><button id="pause-queue" class="button">暂停队列</button></div></div>
     <div id="startup-error" class="notice" role="alert" hidden></div>
     <div id="upload-feedback" class="notice" hidden></div>
     <section class="overview" aria-label="识别统计">

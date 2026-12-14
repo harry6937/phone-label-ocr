@@ -48,7 +48,7 @@
     for(const r of rows)for(const k of ['imei1','imei2']){const value=r.fields[k];if(value){if(!counts.has(value))counts.set(value,new Set());counts.get(value).add(r.id);}}
     const publicRows=[];
     for(const r of rows) {
-      if(!urls.has(r.id)){const stored=await image(r.id);if(stored?.preview)urls.set(r.id,{original:URL.createObjectURL(stored.original),preview:URL.createObjectURL(stored.preview)});}
+      if(!urls.has(r.id)){const stored=await image(r.id);if(stored?.preview)urls.set(r.id,{original:URL.createObjectURL(stored.prepared||stored.original),preview:URL.createObjectURL(stored.preview)});}
       const out=clone(r);out.image_url=urls.get(r.id)?.original||null;out.thumb_url=urls.get(r.id)?.preview||null;
       if(['imei1','imei2'].some(k=>(counts.get(r.fields[k])?.size||0)>1)) {
         out.warnings.push('IMEI 与其他图片重复，请核对是否重复导入');
@@ -62,12 +62,12 @@
     await ensure();
     const digest=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()))].map(b=>b.toString(16).padStart(2,'0')).join('');
     const existing=rows.find(r=>r.sha256===digest);if(existing)return {id:existing.id,duplicate:true};
-    const id=crypto.randomUUID();let preview=null,error='';
-    try{preview=await BrowserOCR.thumbnail(blob);}catch(e){error=e.message;}
+    const id=crypto.randomUUID();let preview=null,prepared=null,error='';
+    try{const readable=await BrowserImages.prepare(blob,filename);prepared=readable===blob?null:readable;preview=await BrowserOCR.thumbnail(readable);}catch(e){error=e.message;}
     const fields=Object.fromEntries(PhoneFields.keys.map(k=>[k,'']));
     const row={id,filename,sha256:digest,fields,status:error?'error':'queued',reviewed:false,revision:1,created:Date.now(),ocr_lines:[],history:[],errors:error?PhoneFields.validate(fields).errors:{},warnings:[],engine_error:error};
     try {
-      await transaction(['records','images'],tx=>{tx.objectStore('records').put(row);tx.objectStore('images').put({id,original:blob,preview});});
+      await transaction(['records','images'],tx=>{tx.objectStore('records').put(row);tx.objectStore('images').put({id,original:blob,prepared,preview});});
       rows.push(row);event();pump();return {id,duplicate:false};
     } catch(e){throw new Error(storageError(e));}
   }
@@ -102,7 +102,19 @@
         row.status='processing';await saveRow(row);
         try {
           const stored=await image(row.id);if(!stored)throw new Error('原图不存在，请重新导入');
-          Object.assign(row,await BrowserOCR.recognize(stored.original));row.engine_error='';
+          // Old failed imports retain their originals. Prepare them on retry without
+          // changing record IDs, hashes, manual history or the original image bytes.
+          if(!stored.prepared && await BrowserImages.isHeic(stored.original,row.filename)) {
+            stored.prepared=await BrowserImages.prepare(stored.original,row.filename);
+            stored.preview=await BrowserOCR.thumbnail(stored.prepared);
+            await transaction(['images'],tx=>tx.objectStore('images').put(stored));
+            if(urls.has(row.id))Object.values(urls.get(row.id)).forEach(url=>URL.revokeObjectURL(url));
+            urls.delete(row.id);event();
+          } else if(!stored.preview) {
+            stored.preview=await BrowserOCR.thumbnail(stored.prepared||stored.original);
+            await transaction(['images'],tx=>tx.objectStore('images').put(stored));
+          }
+          Object.assign(row,await BrowserOCR.recognize(stored.prepared||stored.original));row.engine_error='';
           row.status=Object.keys(row.errors).length?'error':row.warnings.length?'review':'success';
         } catch(e) {row.status='error';row.engine_error=storageError(e);Object.assign(row,PhoneFields.validate(row.fields));}
         row.revision++;await saveRow(row);
@@ -114,5 +126,19 @@
     await ensure();paused=!paused;
     await transaction(['settings'],tx=>tx.objectStore('settings').put(paused,'paused'));event();pump();return paused;
   }
-  window.BrowserBackend={state,upload,mutate,togglePause};
+  async function retryHeicErrors() {
+    await ensure();
+    const candidates=rows.filter(r=>r.status==='error'&&!r.reviewed&&r.engine_error&&/\.hei[cf]$/i.test(r.filename));
+    const updates=candidates.map(existing=>{
+      const row=clone(existing);
+      row.history.push({at:Date.now(),fields:clone(row.fields),action:'retry_heic'});
+      row.status='queued';row.engine_error='';row.errors={};row.warnings=[];row.reviewed=false;row.revision++;
+      row.fields=Object.fromEntries(PhoneFields.keys.map(k=>[k,'']));
+      return row;
+    });
+    await transaction(['records'],tx=>updates.forEach(row=>tx.objectStore('records').put(row)));
+    for(const row of updates)rows[rows.findIndex(r=>r.id===row.id)]=row;
+    event();pump();return {count:updates.length,paused};
+  }
+  window.BrowserBackend={state,upload,mutate,togglePause,retryHeicErrors};
 })();
