@@ -126,12 +126,12 @@
     await ensure();paused=!paused;
     await transaction(['settings'],tx=>tx.objectStore('settings').put(paused,'paused'));event();pump();return paused;
   }
-  async function retryHeicErrors() {
+  async function retryRows(predicate,action) {
     await ensure();
-    const candidates=rows.filter(r=>r.status==='error'&&!r.reviewed&&r.engine_error&&/\.hei[cf]$/i.test(r.filename));
+    const candidates=rows.filter(r=>r.status==='error'&&!r.reviewed&&predicate(r));
     const updates=candidates.map(existing=>{
       const row=clone(existing);
-      row.history.push({at:Date.now(),fields:clone(row.fields),action:'retry_heic'});
+      row.history.push({at:Date.now(),fields:clone(row.fields),action});
       row.status='queued';row.engine_error='';row.errors={};row.warnings=[];row.reviewed=false;row.revision++;
       row.fields=Object.fromEntries(PhoneFields.keys.map(k=>[k,'']));
       return row;
@@ -140,5 +140,7 @@
     for(const row of updates)rows[rows.findIndex(r=>r.id===row.id)]=row;
     event();pump();return {count:updates.length,paused};
   }
-  window.BrowserBackend={state,upload,mutate,togglePause,retryHeicErrors};
+  const retryHeicErrors=()=>retryRows(r=>r.engine_error&&/\.hei[cf]$/i.test(r.filename),'retry_heic');
+  const retryErrors=()=>retryRows(()=>true,'retry_errors');
+  window.BrowserBackend={state,upload,mutate,togglePause,retryHeicErrors,retryErrors};
 })();

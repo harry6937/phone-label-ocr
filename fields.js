@@ -29,9 +29,12 @@
         const value=model[0].trim().replace(/\s+(Black|White|Blue|Green|Purple|Silver|Gold|Gray|Grey|Titanium)(\s.*)?$/i,'');
         add('model',value);
       }
-      const sizes=[...text.matchAll(/(\d+)\s*(GB|TB)/gi)];
+      // GB/T is a national standard designation, not a storage unit. Reject
+      // implausible partial sizes (e.g. a clipped 256GB read as 56GB).
+      const capacities=new Set([1,2,3,4,6,8,12,16,18,20,24,32,48,64,96,128,256,512,1024,2048,4096,8192]);
+      const sizes=[...text.matchAll(/(?<![0-9])(\d{1,4})\s*(GB|TB)(?!\s*\/\s*T)/gi)].filter(m=>m[2].toUpperCase()==='TB'?[1,2,4,8,16].includes(Number(m[1])):capacities.has(Number(m[1])));
       if(sizes.length)add('memory',sizes.map(m=>m[1]+m[2].toUpperCase()).join(' + '));
-      const labels=[...text.matchAll(/[I1l|]ME[I1l|]\s*([12])\s*[:：]?/gi)];
+      const labels=[...text.matchAll(/[I1l|]\s*M\s*E(?:\s*[I1l|])?\s*([12])\s*[:：.．]?/gi)];
       for(let i=0;i<labels.length;i++) {
         const label=labels[i],tail=text.slice(label.index+label[0].length,labels[i+1]?.index??text.length).trim();
         const digits=tail.match(/^([0-9][0-9 \-]{9,20})(?![0-9])/);

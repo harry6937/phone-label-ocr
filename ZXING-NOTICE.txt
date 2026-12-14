@@ -1,0 +1,8 @@
+zxing-wasm 3.1.9 (MIT) with ZXing-C++ (Apache-2.0).
+Vendored unmodified reader IIFE and WebAssembly from the npm package.
+Package: https://registry.npmjs.org/zxing-wasm/-/zxing-wasm-3.1.9.tgz
+Package SHA-512: JcAPYEebzxAg739eg3d3x9CQEFFDL/kjeFExjAT976w2ULqdOz5spxSZhi+QC/Ge8vF6Q8jGHhNsjGtoNSeu/Q==
+Source: https://github.com/Sec-ant/zxing-wasm/tree/v3.1.9
+Upstream barcode library: https://github.com/zxing-cpp/zxing-cpp
+The reader and wasm are served from this website; no image is sent to a barcode service.
+Licenses: ZXING-LICENSE.txt, ZXING-CPP-LICENSE.txt.
